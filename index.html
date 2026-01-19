@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <title>ARCADE XO 3D - SALTY EDITION</title>
+  <title>ARCADE XO 3D - HIGH VISIBILITY</title>
   
   <!-- Fonts: Kanit for Thai, Press Start 2P for Arcade English -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,7 +31,7 @@
     }
 
     .panel {
-      background: rgba(0, 0, 0, 0.85);
+      background: rgba(0, 0, 0, 0.9);
       border: 4px solid #00ffff;
       box-shadow: 0 0 15px #00ffff;
       padding: 25px;
@@ -116,7 +116,7 @@
       width: 80%;
       max-width: 600px;
       text-align: center;
-      pointer-events: none; /* Let clicks pass through */
+      pointer-events: none;
       z-index: 20;
       transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s;
       opacity: 0;
@@ -128,8 +128,8 @@
     }
 
     .msg-box {
-      background: rgba(0, 0, 0, 0.9);
-      border: 5px solid #ff0055; /* Angry Red Border */
+      background: rgba(0, 0, 0, 0.95);
+      border: 5px solid #ff0055;
       box-shadow: 0 0 30px #ff0055, inset 0 0 20px rgba(255, 0, 85, 0.2);
       padding: 40px 20px;
       border-radius: 20px;
@@ -138,7 +138,7 @@
     #main-msg-text {
       font-size: 32px;
       font-weight: 800;
-      color: #ff0055; /* Angry Red Text */
+      color: #ff0055;
       text-shadow: 2px 2px 0px #ffffff, -2px -2px 0px #000000;
       line-height: 1.4;
       margin-bottom: 20px;
@@ -187,7 +187,7 @@
 
   <div id="ui">
     <div class="panel">
-      <h1>NEON XO<br>SALTY EDITION</h1>
+      <h1>NEON XO<br>CLEAR VIEW</h1>
 
       <div class="row">
         <label>ระดับความยาก (LEVEL)</label>
@@ -240,7 +240,8 @@
     let difficulty = "easy";  
     let playerIsHuman = { X: true, O: false };
 
-    let cellMeshes = [];      
+    // We store GROUPS here (containing mesh + edges)
+    let cellGroups = [];      
     let winningLineMesh = null; 
 
     // ==========================
@@ -270,7 +271,7 @@
     // ==========================
     // LIGHTING
     // ==========================
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4); // Increased ambient
     scene.add(ambientLight);
 
     const dirLight = new THREE.DirectionalLight(0x00ffff, 1);
@@ -281,34 +282,44 @@
     backLight.position.set(-5, 5, -5);
     scene.add(backLight);
 
-    // Grid Floor
-    const gridHelper = new THREE.GridHelper(50, 50, 0xff00ff, 0x111133);
+    // Grid Floor (Subtle)
+    const gridHelper = new THREE.GridHelper(50, 50, 0x333333, 0x111111);
     gridHelper.position.y = -1.2; 
     scene.add(gridHelper);
 
     // ==========================
-    // MATERIALS & GEOMETRY
+    // MATERIALS & GEOMETRY (UPDATED VISIBILITY)
     // ==========================
     const cellGeo = new THREE.BoxGeometry(CELL_SIZE, 0.5, CELL_SIZE);
+    const edgesGeo = new THREE.EdgesGeometry(cellGeo);
     
-    const cellMatEmpty = new THREE.MeshPhysicalMaterial({
-      color: 0x111827,
-      metalness: 0.1,
-      roughness: 0.1,
-      transparent: true,
-      opacity: 0.6,
-      transmission: 0.2,
-      side: THREE.DoubleSide
+    // 1. The Solid Dark Tile (Opaque for high visibility)
+    const cellMatSolid = new THREE.MeshStandardMaterial({
+      color: 0x1a1a2e, // Dark Slate Blue
+      roughness: 0.7,
+      metalness: 0.2,
+      flatShading: false
     });
 
-    const cellMatHover = new THREE.MeshPhysicalMaterial({
-      color: 0x00ffff,
+    // 2. The Neon Border (Tron Style)
+    const lineMatCyan = new THREE.LineBasicMaterial({ 
+      color: 0x00ffff, 
+      transparent: true, 
+      opacity: 0.6 
+    });
+
+    // 3. Hover State Colors
+    const lineMatPink = new THREE.LineBasicMaterial({ 
+      color: 0xff00ff, 
+      transparent: true, 
+      opacity: 1.0 
+    });
+    
+    const cellMatHover = new THREE.MeshStandardMaterial({
+      color: 0x2a2a4e,
       emissive: 0x00ffff,
       emissiveIntensity: 0.5,
-      metalness: 0.8,
-      roughness: 0.2,
-      transparent: true,
-      opacity: 0.8
+      roughness: 0.2
     });
 
     // Piece Geometries
@@ -327,7 +338,7 @@
     });
 
     // ==========================
-    // SALTY TRASH TALK (HARSH)
+    // SALTY TRASH TALK
     // ==========================
     const taunts = {
       win: [
@@ -368,7 +379,7 @@
     }
 
     // ==========================
-    // BOARD GENERATION
+    // BOARD GENERATION (SOLID + EDGES)
     // ==========================
     const cellsGroup = new THREE.Group();
     scene.add(cellsGroup);
@@ -377,48 +388,73 @@
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let hoveredCell = null;
+    let hoveredGroup = null;
 
     function initBoard() {
       // Cleanup
-      while(cellsGroup.children.length > 0){ cellsGroup.remove(cellsGroup.children[0]); }
-      while(piecesGroup.children.length > 0){ piecesGroup.remove(piecesGroup.children[0]); }
+      while(cellsGroup.children.length > 0){ 
+        // Dispose materials/geometries if needed (simplified here for brevity)
+        cellsGroup.remove(cellsGroup.children[0]); 
+      }
+      while(piecesGroup.children.length > 0){ 
+        piecesGroup.remove(piecesGroup.children[0]); 
+      }
       if (winningLineMesh) {
         scene.remove(winningLineMesh);
         winningLineMesh = null;
       }
 
       board = [];
-      cellMeshes = [];
+      cellGroups = [];
 
       const totalWidth = (SIZE * CELL_SIZE) + ((SIZE - 1) * GAP);
       const startOffset = -totalWidth / 2 + CELL_SIZE / 2;
 
       for (let x = 0; x < SIZE; x++) {
         board[x] = [];
-        cellMeshes[x] = [];
+        cellGroups[x] = [];
         for (let y = 0; y < SIZE; y++) {
           board[x][y] = null;
 
-          const mesh = new THREE.Mesh(cellGeo, cellMatEmpty.clone());
-          mesh.position.set(
+          // 1. Create the Mesh (Solid Tile)
+          const mesh = new THREE.Mesh(cellGeo, cellMatSolid.clone());
+          
+          // 2. Create the Lines (Neon Border)
+          const lines = new THREE.LineSegments(edgesGeo, lineMatCyan.clone());
+
+          // 3. Group them together
+          const group = new THREE.Group();
+          group.add(mesh);
+          group.add(lines);
+          
+          // Position the Group
+          group.position.set(
             startOffset + x * (CELL_SIZE + GAP),
             0,
             startOffset + y * (CELL_SIZE + GAP)
           );
-          mesh.userData = { x, y }; 
-          cellsGroup.add(mesh);
-          cellMeshes[x][y] = mesh;
+          
+          // Store data: Grid coords + Reference to Mesh and Lines for easy styling
+          group.userData = { 
+            x, y, 
+            meshRef: mesh,
+            linesRef: lines,
+            baseMat: cellMatSolid.clone(),
+            baseLineMat: lineMatCyan.clone()
+          }; 
+          
+          cellsGroup.add(group);
+          cellGroups[x][y] = group;
         }
       }
     }
 
     // ==========================
-    // RENDERING PIECES (MODIFIED X ROTATION)
+    // RENDERING PIECES
     // ==========================
     function createPieceAt(gx, gy, player) {
-      const mesh = cellMeshes[gx][gy];
-      const pos = mesh.position.clone();
+      const group = cellGroups[gx][gy];
+      const pos = group.position.clone();
 
       if (player === "X") {
         const xGroup = new THREE.Group();
@@ -433,8 +469,6 @@
         
         xGroup.add(bar1);
         xGroup.add(bar2);
-
-        // Rotate the whole group 45 degrees to make it an X
         xGroup.rotation.y = Math.PI / 4;
         
         xGroup.scale.set(0,0,0);
@@ -442,7 +476,7 @@
         piecesGroup.add(xGroup);
         animatePop(xGroup);
 
-        mesh.userData.piece = [xGroup];
+        group.userData.piece = [xGroup];
       } else {
         const ring = new THREE.Mesh(oGeo, oMat);
         ring.position.copy(pos);
@@ -453,7 +487,7 @@
         piecesGroup.add(ring);
         
         animatePop(ring);
-        mesh.userData.piece = [ring];
+        group.userData.piece = [ring];
       }
     }
 
@@ -474,8 +508,8 @@
     // WIN LINE EFFECT
     // ==========================
     function drawWinningLine(cells) {
-      const start = cellMeshes[cells[0].x][cells[0].y].position.clone();
-      const end = cellMeshes[cells[2].x][cells[2].y].position.clone();
+      const start = cellGroups[cells[0].x][cells[0].y].position.clone();
+      const end = cellGroups[cells[2].x][cells[2].y].position.clone();
 
       start.y += 0.8;
       end.y += 0.8;
@@ -485,7 +519,7 @@
       const tubeMat = new THREE.MeshBasicMaterial({
         color: 0xffff00, 
         transparent: true,
-        opacity: 0.8
+        opacity: 0.9 // More opaque
       });
 
       if (winningLineMesh) scene.remove(winningLineMesh);
@@ -501,10 +535,12 @@
         scene.remove(winningLineMesh);
         winningLineMesh = null;
       }
-      // Reset colors
+      // Reset materials of groups
       for(let x=0; x<SIZE; x++) {
         for(let y=0; y<SIZE; y++) {
-          cellMeshes[x][y].material = cellMatEmpty.clone();
+          const g = cellGroups[x][y];
+          g.userData.meshRef.material = g.userData.baseMat;
+          g.userData.linesRef.material = g.userData.baseLineMat;
         }
       }
     }
@@ -559,7 +595,6 @@
             drawWinningLine(result.cells);
         }
         
-        // Show Center Message
         showCenterMessage(result.winner);
       } else {
         switchTurn();
@@ -604,9 +639,10 @@
 
     function highlightWinningCells(cells) {
       for (let c of cells) {
-        const mesh = cellMeshes[c.x][c.y];
-        mesh.material = cellMatHover.clone();
-        mesh.material.emissiveIntensity = 1;
+        const g = cellGroups[c.x][c.y];
+        g.userData.meshRef.material = cellMatHover.clone();
+        g.userData.linesRef.material = lineMatPink.clone();
+        g.userData.linesRef.material.opacity = 1;
       }
     }
 
@@ -738,29 +774,42 @@
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
       raycaster.setFromCamera(pointer, camera);
-      const intersects = raycaster.intersectObjects(cellsGroup.children);
+      const intersects = raycaster.intersectObjects(cellsGroup.children, true);
       if (intersects.length > 0) {
-        const obj = intersects[0].object;
+        // Find the top-level group
+        let obj = intersects[0].object;
+        while(obj.parent && obj.parent !== cellsGroup) {
+          obj = obj.parent;
+        }
         makeMove(obj.userData.x, obj.userData.y, "X");
       }
     });
 
     function updateHover() {
       raycaster.setFromCamera(pointer, camera);
-      const intersects = raycaster.intersectObjects(cellsGroup.children);
+      const intersects = raycaster.intersectObjects(cellsGroup.children, true);
 
-      if (hoveredCell && !board[hoveredCell.userData.x][hoveredCell.userData.y]) {
-        hoveredCell.material = cellMatEmpty.clone();
+      // Reset previous hover
+      if (hoveredGroup && !board[hoveredGroup.userData.x][hoveredGroup.userData.y]) {
+        hoveredGroup.userData.meshRef.material = hoveredGroup.userData.baseMat;
+        hoveredGroup.userData.linesRef.material = hoveredGroup.userData.baseLineMat;
       }
 
       if (intersects.length > 0) {
-        const obj = intersects[0].object;
+        // Find the top-level group
+        let obj = intersects[0].object;
+        while(obj.parent && obj.parent !== cellsGroup) {
+          obj = obj.parent;
+        }
+        
         if (!board[obj.userData.x][obj.userData.y] && !gameOver && currentPlayer === "X") {
-          hoveredCell = obj;
-          hoveredCell.material = cellMatHover.clone();
+          hoveredGroup = obj;
+          hoveredGroup.userData.meshRef.material = cellMatHover.clone();
+          hoveredGroup.userData.linesRef.material = lineMatPink.clone();
+          hoveredGroup.userData.linesRef.material.opacity = 1.0;
         }
       } else {
-        hoveredCell = null;
+        hoveredGroup = null;
       }
     }
 
@@ -774,7 +823,7 @@
       
       if (winningLineMesh) {
         const time = Date.now() * 0.005;
-        winningLineMesh.material.opacity = 0.5 + Math.sin(time) * 0.3;
+        winningLineMesh.material.opacity = 0.6 + Math.sin(time) * 0.3;
         winningLineMesh.scale.setScalar(1 + Math.sin(time) * 0.1);
       }
 
