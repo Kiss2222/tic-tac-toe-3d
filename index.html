@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>ARCADE XO 3D - SALTY EDITION</title>
+  
+  <!-- Fonts: Kanit for Thai, Press Start 2P for Arcade English -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Kanit', sans-serif;
+      background: #050510;
+      color: #f5f5f5;
+      user-select: none;
+    }
+
+    /* UI Overlay (Left Panel) */
+    #ui {
+      position: absolute;
+      top: 50%;
+      left: 20px;
+      transform: translateY(-50%);
+      z-index: 10;
+      pointer-events: none;
+      width: 300px;
+    }
+
+    .panel {
+      background: rgba(0, 0, 0, 0.85);
+      border: 4px solid #00ffff;
+      box-shadow: 0 0 15px #00ffff;
+      padding: 25px;
+      border-radius: 12px;
+      pointer-events: auto;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-family: 'Press Start 2P', cursive;
+      font-size: 16px;
+      color: #ff00ff;
+      text-shadow: 2px 2px #00ffff;
+      line-height: 1.5;
+    }
+
+    .row {
+      margin-bottom: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    label {
+      color: #00ffff;
+      font-size: 14px;
+      font-weight: 600;
+      align-self: flex-start;
+    }
+
+    select {
+      font-family: 'Kanit', sans-serif;
+      font-size: 16px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 2px solid #ff00ff;
+      background: #111;
+      color: #fff;
+      cursor: pointer;
+      outline: none;
+      width: 100%;
+    }
+
+    button {
+      width: 100%;
+      font-family: 'Press Start 2P', cursive;
+      font-size: 10px;
+      padding: 15px;
+      border: 2px solid #00ff00;
+      background: #001100;
+      color: #00ff00;
+      cursor: pointer;
+      text-transform: uppercase;
+      margin-top: 10px;
+      transition: 0.2s;
+      box-shadow: 0 0 10px #00ff00;
+      border-radius: 4px;
+    }
+
+    button:hover {
+      background: #00ff00;
+      color: #000;
+      box-shadow: 0 0 20px #00ff00;
+    }
+
+    #status {
+      margin-top: 20px;
+      font-size: 16px;
+      text-align: center;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* Center Screen Message Overlay */
+    #center-message {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      width: 80%;
+      max-width: 600px;
+      text-align: center;
+      pointer-events: none; /* Let clicks pass through */
+      z-index: 20;
+      transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s;
+      opacity: 0;
+    }
+
+    #center-message.active {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 1;
+    }
+
+    .msg-box {
+      background: rgba(0, 0, 0, 0.9);
+      border: 5px solid #ff0055; /* Angry Red Border */
+      box-shadow: 0 0 30px #ff0055, inset 0 0 20px rgba(255, 0, 85, 0.2);
+      padding: 40px 20px;
+      border-radius: 20px;
+    }
+
+    #main-msg-text {
+      font-size: 32px;
+      font-weight: 800;
+      color: #ff0055; /* Angry Red Text */
+      text-shadow: 2px 2px 0px #ffffff, -2px -2px 0px #000000;
+      line-height: 1.4;
+      margin-bottom: 20px;
+    }
+
+    .sub-msg {
+      font-size: 18px;
+      color: #fff;
+      margin-top: 10px;
+      font-family: 'Press Start 2P', cursive;
+      font-size: 12px;
+      color: #aaa;
+    }
+
+    /* CRT Scanline Effect */
+    .scanlines {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: linear-gradient(
+        to bottom,
+        rgba(255,255,255,0),
+        rgba(255,255,255,0) 50%,
+        rgba(0,0,0,0.2) 50%,
+        rgba(0,0,0,0.2)
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="scanlines"></div>
+
+  <!-- Center Message Overlay -->
+  <div id="center-message">
+    <div class="msg-box">
+      <div id="main-msg-text"></div>
+      <div class="sub-msg">PRESS RESTART TO TRY AGAIN, LOSER</div>
+    </div>
+  </div>
+
+  <div id="ui">
+    <div class="panel">
+      <h1>NEON XO<br>SALTY EDITION</h1>
+
+      <div class="row">
+        <label>ระดับความยาก (LEVEL)</label>
+        <select id="level">
+          <option value="easy">ง่าย (Easy)</option>
+          <option value="medium">ปานกลาง (Medium)</option>
+          <option value="hard">ยากมาก (Hard)</option>
+        </select>
+      </div>
+
+      <button id="restartBtn">เล่นใหม่ (RESTART)</button>
+
+      <div id="status">
+        ตาของ: <span id="turnIndicator" style="color:#00ffff">ผู้เล่น (X)</span>
+      </div>
+    </div>
+
+    <div style="margin-top:15px; font-size: 12px; color: #888; text-align: center; text-shadow: none;">
+      ลากหมุนกล้อง • เลื่อนซูม
+    </div>
+  </div>
+
+  <!-- Three.js Import -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.162.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.162.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    // ==========================
+    // CONFIGURATION
+    // ==========================
+    const SIZE = 3;           
+    const CELL_SIZE = 2;      
+    const GAP = 0.5;          
+
+    // ==========================
+    // GAME STATE
+    // ==========================
+    let board = [];           
+    let currentPlayer = "X"; 
+    let gameOver = false;
+    let difficulty = "easy";  
+    let playerIsHuman = { X: true, O: false };
+
+    let cellMeshes = [];      
+    let winningLineMesh = null; 
+
+    // ==========================
+    // THREE.JS SETUP
+    // ==========================
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x050510, 0.035); 
+
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
+    );
+    camera.position.set(0, 9, 9); 
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 - 0.1; 
+
+    // ==========================
+    // LIGHTING
+    // ==========================
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0x00ffff, 1);
+    dirLight.position.set(5, 10, 5);
+    scene.add(dirLight);
+
+    const backLight = new THREE.PointLight(0xff00ff, 0.8, 20);
+    backLight.position.set(-5, 5, -5);
+    scene.add(backLight);
+
+    // Grid Floor
+    const gridHelper = new THREE.GridHelper(50, 50, 0xff00ff, 0x111133);
+    gridHelper.position.y = -1.2; 
+    scene.add(gridHelper);
+
+    // ==========================
+    // MATERIALS & GEOMETRY
+    // ==========================
+    const cellGeo = new THREE.BoxGeometry(CELL_SIZE, 0.5, CELL_SIZE);
+    
+    const cellMatEmpty = new THREE.MeshPhysicalMaterial({
+      color: 0x111827,
+      metalness: 0.1,
+      roughness: 0.1,
+      transparent: true,
+      opacity: 0.6,
+      transmission: 0.2,
+      side: THREE.DoubleSide
+    });
+
+    const cellMatHover = new THREE.MeshPhysicalMaterial({
+      color: 0x00ffff,
+      emissive: 0x00ffff,
+      emissiveIntensity: 0.5,
+      metalness: 0.8,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.8
+    });
+
+    // Piece Geometries
+    const xGeo = new THREE.CylinderGeometry(0.15, 0.15, CELL_SIZE * 0.7, 16);
+    const oGeo = new THREE.TorusGeometry(CELL_SIZE * 0.25, 0.12, 16, 32);
+
+    const xMat = new THREE.MeshStandardMaterial({
+      color: 0x00ffff,
+      emissive: 0x00ffff,
+      emissiveIntensity: 2
+    });
+    const oMat = new THREE.MeshStandardMaterial({
+      color: 0xff00ff,
+      emissive: 0xff00ff,
+      emissiveIntensity: 2
+    });
+
+    // ==========================
+    // SALTY TRASH TALK (HARSH)
+    // ==========================
+    const taunts = {
+      win: [
+        "ชนะแบบนี้มันก็ไม่ภูมิใจหรอก",
+        "กูยอมให้นะ อย่าเพิ่งเยอะ",
+        "แค่รอบนี้นะ ดูแล้วน่าสงสาร",
+        "โชคดีมากแฮะ ถึงได้ชนะ",
+        "ไอ้บังเอิญ... หาว่าไม่เตือน",
+        "จริงๆ กูคิดแต่ไม่ยอมเล่นจริง"
+      ],
+      lose: [
+        "ของขยะ! ไปเก็บตัวเอาไว้หน่อย",
+        "ไอ้ควาย เล่นกูง่ายแล้ว",
+        "ปัญญาอ่อนจริงๆ ไอ้สัส",
+        "แพ้ยับไปแล้ว อย่าเพิ่งดีใจตัวเอง",
+        "เล่นไปไหน หาโง่เจอ",
+        "ไอ้หัวโบราณ ไปหัดเรียนใหม่เถอะ",
+        "เสียเวลาชีวิตกับมึงจริงๆ",
+        "ไอ้นู้บ ไปตะบี้รางนอกดีกว่า",
+        "ไอ้ห่า มึนทั้งตัวไปแล้ว",
+        "ความสามารถแค่นี้เหรอ น่าเกลียดจริงๆ"
+      ],
+      draw: [
+        "เล่นไปไหน อ่อนแอ่",
+        "จบไม่ได้ดิ ขี้โม้",
+        "น่าเบื่อจริงๆ กลับบ้านไป"
+      ]
+    };
+
+    function getRandomMessage(result) {
+      let pool = [];
+      if (result === "X") pool = taunts.win;
+      else if (result === "O") pool = taunts.lose;
+      else pool = taunts.draw;
+
+      const index = Math.floor(Math.random() * pool.length);
+      return pool[index];
+    }
+
+    // ==========================
+    // BOARD GENERATION
+    // ==========================
+    const cellsGroup = new THREE.Group();
+    scene.add(cellsGroup);
+    const piecesGroup = new THREE.Group();
+    scene.add(piecesGroup);
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let hoveredCell = null;
+
+    function initBoard() {
+      // Cleanup
+      while(cellsGroup.children.length > 0){ cellsGroup.remove(cellsGroup.children[0]); }
+      while(piecesGroup.children.length > 0){ piecesGroup.remove(piecesGroup.children[0]); }
+      if (winningLineMesh) {
+        scene.remove(winningLineMesh);
+        winningLineMesh = null;
+      }
+
+      board = [];
+      cellMeshes = [];
+
+      const totalWidth = (SIZE * CELL_SIZE) + ((SIZE - 1) * GAP);
+      const startOffset = -totalWidth / 2 + CELL_SIZE / 2;
+
+      for (let x = 0; x < SIZE; x++) {
+        board[x] = [];
+        cellMeshes[x] = [];
+        for (let y = 0; y < SIZE; y++) {
+          board[x][y] = null;
+
+          const mesh = new THREE.Mesh(cellGeo, cellMatEmpty.clone());
+          mesh.position.set(
+            startOffset + x * (CELL_SIZE + GAP),
+            0,
+            startOffset + y * (CELL_SIZE + GAP)
+          );
+          mesh.userData = { x, y }; 
+          cellsGroup.add(mesh);
+          cellMeshes[x][y] = mesh;
+        }
+      }
+    }
+
+    // ==========================
+    // RENDERING PIECES (MODIFIED X ROTATION)
+    // ==========================
+    function createPieceAt(gx, gy, player) {
+      const mesh = cellMeshes[gx][gy];
+      const pos = mesh.position.clone();
+
+      if (player === "X") {
+        const xGroup = new THREE.Group();
+        xGroup.position.copy(pos);
+        xGroup.position.y += 0.4;
+
+        const bar1 = new THREE.Mesh(xGeo, xMat);
+        const bar2 = new THREE.Mesh(xGeo, xMat);
+        
+        bar1.rotation.z = Math.PI / 2;
+        bar2.rotation.x = Math.PI / 2;
+        
+        xGroup.add(bar1);
+        xGroup.add(bar2);
+
+        // Rotate the whole group 45 degrees to make it an X
+        xGroup.rotation.y = Math.PI / 4;
+        
+        xGroup.scale.set(0,0,0);
+        
+        piecesGroup.add(xGroup);
+        animatePop(xGroup);
+
+        mesh.userData.piece = [xGroup];
+      } else {
+        const ring = new THREE.Mesh(oGeo, oMat);
+        ring.position.copy(pos);
+        ring.position.y += 0.4;
+        ring.rotation.x = Math.PI / 2; 
+        
+        ring.scale.set(0,0,0);
+        piecesGroup.add(ring);
+        
+        animatePop(ring);
+        mesh.userData.piece = [ring];
+      }
+    }
+
+    function animatePop(mesh) {
+      let scale = 0;
+      const target = 1;
+      function step() {
+        scale += (target - scale) * 0.15;
+        mesh.scale.set(scale, scale, scale);
+        if (Math.abs(target - scale) > 0.01) {
+          requestAnimationFrame(step);
+        }
+      }
+      step();
+    }
+
+    // ==========================
+    // WIN LINE EFFECT
+    // ==========================
+    function drawWinningLine(cells) {
+      const start = cellMeshes[cells[0].x][cells[0].y].position.clone();
+      const end = cellMeshes[cells[2].x][cells[2].y].position.clone();
+
+      start.y += 0.8;
+      end.y += 0.8;
+
+      const path = new THREE.LineCurve3(start, end);
+      const tubeGeo = new THREE.TubeGeometry(path, 20, 0.1, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: 0xffff00, 
+        transparent: true,
+        opacity: 0.8
+      });
+
+      if (winningLineMesh) scene.remove(winningLineMesh);
+      winningLineMesh = new THREE.Mesh(tubeGeo, tubeMat);
+      scene.add(winningLineMesh);
+    }
+
+    function clearPieces() {
+      while(piecesGroup.children.length > 0){
+        piecesGroup.remove(piecesGroup.children[0]);
+      }
+      if (winningLineMesh) {
+        scene.remove(winningLineMesh);
+        winningLineMesh = null;
+      }
+      // Reset colors
+      for(let x=0; x<SIZE; x++) {
+        for(let y=0; y<SIZE; y++) {
+          cellMeshes[x][y].material = cellMatEmpty.clone();
+        }
+      }
+    }
+
+    // ==========================
+    // GAME LOGIC
+    // ==========================
+    function checkWin(p) {
+      const b = board;
+      for (let i = 0; i < SIZE; i++) {
+        if (b[i][0] === p && b[i][1] === p && b[i][2] === p) 
+          return [{x:i,y:0}, {x:i,y:1}, {x:i,y:2}];
+        if (b[0][i] === p && b[1][i] === p && b[2][i] === p) 
+          return [{x:0,y:i}, {x:1,y:i}, {x:2,y:i}];
+      }
+      if (b[0][0] === p && b[1][1] === p && b[2][2] === p)
+        return [{x:0,y:0}, {x:1,y:1}, {x:2,y:2}];
+      if (b[0][2] === p && b[1][1] === p && b[2][0] === p)
+        return [{x:0,y:2}, {x:1,y:1}, {x:2,y:0}];
+
+      return null;
+    }
+
+    function isBoardFull() {
+      for(let x=0; x<SIZE; x++) 
+        for(let y=0; y<SIZE; y++) 
+          if(!board[x][y]) return false;
+      return true;
+    }
+
+    function getWinner() {
+      const wx = checkWin("X");
+      if (wx) return { winner: "X", cells: wx };
+      const wo = checkWin("O");
+      if (wo) return { winner: "O", cells: wo };
+      if (isBoardFull()) return { winner: "draw", cells: [] };
+      return null;
+    }
+
+    function makeMove(x, y, player) {
+      if (gameOver) return false;
+      if (board[x][y]) return false;
+
+      board[x][y] = player;
+      createPieceAt(x, y, player);
+
+      const result = getWinner();
+      if (result) {
+        gameOver = true;
+        if (result.cells.length > 0) {
+            highlightWinningCells(result.cells);
+            drawWinningLine(result.cells);
+        }
+        
+        // Show Center Message
+        showCenterMessage(result.winner);
+      } else {
+        switchTurn();
+      }
+      return true;
+    }
+
+    function switchTurn() {
+      currentPlayer = currentPlayer === "X" ? "O" : "X";
+      updateStatus();
+
+      if (!playerIsHuman[currentPlayer] && !gameOver) {
+        setTimeout(aiTurn, 500); 
+      }
+    }
+
+    function updateStatus() {
+      const el = document.getElementById("turnIndicator");
+      if (currentPlayer === "X") {
+        el.textContent = "ผู้เล่น (X)";
+        el.style.color = "#00ffff";
+      } else {
+        el.textContent = "คอมพิวเตอร์ (O)";
+        el.style.color = "#ff00ff";
+      }
+    }
+
+    function showCenterMessage(winner) {
+        const container = document.getElementById('center-message');
+        const textEl = document.getElementById('main-msg-text');
+        
+        const msg = getRandomMessage(winner);
+        textEl.textContent = msg;
+        
+        container.classList.add('active');
+    }
+
+    function hideCenterMessage() {
+        const container = document.getElementById('center-message');
+        container.classList.remove('active');
+    }
+
+    function highlightWinningCells(cells) {
+      for (let c of cells) {
+        const mesh = cellMeshes[c.x][c.y];
+        mesh.material = cellMatHover.clone();
+        mesh.material.emissiveIntensity = 1;
+      }
+    }
+
+    // ==========================
+    // AI
+    // ==========================
+    function getEmptyCells() {
+      const moves = [];
+      for(let x=0; x<SIZE; x++)
+        for(let y=0; y<SIZE; y++)
+          if(!board[x][y]) moves.push({x,y});
+      return moves;
+    }
+
+    function getRandomMove() {
+      const moves = getEmptyCells();
+      return moves[Math.floor(Math.random() * moves.length)];
+    }
+
+    function aiTurn() {
+      let move;
+      if (difficulty === "easy") {
+        move = getRandomMove();
+      } else if (difficulty === "medium") {
+        if (Math.random() < 0.3) move = getRandomMove();
+        else move = getBestMove();
+      } else {
+        move = getBestMove();
+      }
+
+      if (move) makeMove(move.x, move.y, "O");
+    }
+
+    function getBestMove() {
+      let bestScore = -Infinity;
+      let move;
+      const moves = getEmptyCells();
+
+      for (let m of moves) {
+        board[m.x][m.y] = "O";
+        let score = minimax(board, 0, false);
+        board[m.x][m.y] = null;
+        if (score > bestScore) {
+          bestScore = score;
+          move = m;
+        }
+      }
+      return move;
+    }
+
+    const scores = { O: 10, X: -10, tie: 0 };
+
+    function minimax(boardState, depth, isMaximizing) {
+      const result = getWinnerFromState(boardState);
+      if (result !== null) {
+        if (result === "O") return scores.O;
+        if (result === "X") return scores.X;
+        return scores.tie;
+      }
+
+      if (isMaximizing) {
+        let bestScore = -Infinity;
+        const moves = getEmptyCells(); 
+        for (let m of moves) {
+          if (boardState[m.x][m.y] === null) {
+            boardState[m.x][m.y] = "O";
+            let score = minimax(boardState, depth + 1, false);
+            boardState[m.x][m.y] = null;
+            bestScore = Math.max(score, bestScore);
+          }
+        }
+        return bestScore;
+      } else {
+        let bestScore = Infinity;
+        const moves = getEmptyCells();
+        for (let m of moves) {
+          if (boardState[m.x][m.y] === null) {
+            boardState[m.x][m.y] = "X";
+            let score = minimax(boardState, depth + 1, true);
+            boardState[m.x][m.y] = null;
+            bestScore = Math.min(score, bestScore);
+          }
+        }
+        return bestScore;
+      }
+    }
+
+    function getWinnerFromState(b) {
+      for (let i = 0; i < SIZE; i++) {
+        if (b[i][0] && b[i][0]===b[i][1] && b[i][1]===b[i][2]) return b[i][0];
+        if (b[0][i] && b[0][i]===b[1][i] && b[1][i]===b[2][i]) return b[0][i];
+      }
+      if (b[0][0] && b[0][0]===b[1][1] && b[1][1]===b[2][2]) return b[0][0];
+      if (b[0][2] && b[0][2]===b[1][1] && b[1][1]===b[2][0]) return b[0][2];
+      
+      let empty = false;
+      for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(!b[r][c]) empty=true;
+      if(!empty) return "tie";
+      return null;
+    }
+
+    // ==========================
+    // INPUTS & EVENTS
+    // ==========================
+    document.getElementById("level").addEventListener("change", (e) => {
+      difficulty = e.target.value;
+      restartGame();
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", restartGame);
+
+    function restartGame() {
+      gameOver = false;
+      currentPlayer = "X";
+      hideCenterMessage();
+      clearPieces();
+      initBoard();
+      updateStatus();
+    }
+
+    window.addEventListener("pointermove", (e) => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+
+    window.addEventListener("pointerdown", (e) => {
+      if (gameOver || currentPlayer !== "X") return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObjects(cellsGroup.children);
+      if (intersects.length > 0) {
+        const obj = intersects[0].object;
+        makeMove(obj.userData.x, obj.userData.y, "X");
+      }
+    });
+
+    function updateHover() {
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObjects(cellsGroup.children);
+
+      if (hoveredCell && !board[hoveredCell.userData.x][hoveredCell.userData.y]) {
+        hoveredCell.material = cellMatEmpty.clone();
+      }
+
+      if (intersects.length > 0) {
+        const obj = intersects[0].object;
+        if (!board[obj.userData.x][obj.userData.y] && !gameOver && currentPlayer === "X") {
+          hoveredCell = obj;
+          hoveredCell.material = cellMatHover.clone();
+        }
+      } else {
+        hoveredCell = null;
+      }
+    }
+
+    // ==========================
+    // ANIMATION LOOP
+    // ==========================
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      updateHover();
+      
+      if (winningLineMesh) {
+        const time = Date.now() * 0.005;
+        winningLineMesh.material.opacity = 0.5 + Math.sin(time) * 0.3;
+        winningLineMesh.scale.setScalar(1 + Math.sin(time) * 0.1);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    initBoard();
+    animate();
+  </script>
+</body>
+</html>
